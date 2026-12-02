@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>白酒年报问答库</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="mark" href="/" aria-label="白酒年报问答库首页"><span>研</span> 财报研读</a><div class="top-note">上市公司年报 · 2024</div></div></header>
+<main class="wrap">
+  <section class="intro">
+    <div><p class="kicker">白酒行业 / 年报全文</p><h1>白酒年报问答库</h1><p class="lede">查询经营指标，比较公司表现，点击出处核对年报原页。</p></div>
+    <div class="metrics"><div><b>{{ sources|length }}</b><small>家公司</small></div><div><b>{{ '{:,}'.format(pages) }}</b><small>PDF 页</small></div><div><b>{{ '{:,}'.format(blocks) }}</b><small>检索块</small></div></div>
+  </section>
+  <section class="ask">
+    <form action="/" method="get"><label for="q">输入财报问题</label><div class="input-row"><input id="q" name="q" maxlength="220" required value="{{ question }}" placeholder="例如：贵州茅台 2024 年归母净利润是多少？"><button type="submit">查年报 <span aria-hidden="true">→</span></button></div></form>
+    <nav class="prompts" aria-label="示例问题"><span>试一试</span>{% for example in examples[:3] %}<a href="{{ url_for('home',q=example) }}">{{ ['十家营收排名','营收同比比较','茅台归母净利润'][loop.index0] }}</a>{% endfor %}</nav>
+  </section>
+  {% if result %}
+  <div class="layout">
+    <section class="card answer" aria-labelledby="answer-title">
+      <div class="caption">回答 <span> / </span> 2024 年年度报告</div>
+      <h2 id="answer-title">{{ result.headline }}</h2>
+      <p class="explanation">{{ result.explanation }}</p>
+      {% if result.groups %}
+      <table class="ranking">
+        <thead><tr>{% if result.groups|length > 1 %}<th scope="col">排序</th>{% endif %}<th scope="col">公司</th><th class="value" scope="col">披露数值</th><th class="origin" scope="col">原文出处</th></tr></thead>
+        <tbody>
+        {% for row in result.groups %}
+        <tr>{% if result.groups|length > 1 %}<td class="rank">{{ '%02d'|format(loop.index) }}</td>{% endif %}<td><strong>{{ row.company }}</strong><small>{{ row.code }}</small></td><td class="value">{{ row.value }}</td><td class="origin"><a href="{{ row.citation.url }}#page={{ row.citation.page }}" target="_blank" rel="noopener">PDF 第 {{ row.citation.page }} 页 ↗</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% elif result.mode == 'quotation' %}
+        <p><a href="{{ result.quote.url }}#page={{ result.quote.page }}" target="_blank" rel="noopener">{{ result.quote.name }} · PDF 第 {{ result.quote.page }} 页 ↗</a></p>
+      {% elif result.mode == 'evidence' and result.evidence %}
+        {% for item in result.evidence[:3] %}
+        <article class="excerpt"><a href="{{ item.url }}#page={{ item.page }}" target="_blank" rel="noopener">{{ item.name }} · PDF 第 {{ item.page }} 页 ↗</a><p>{{ item.text }}</p></article>
+        {% endfor %}
+      {% endif %}
+    </section>
+    <aside>
+      {% if result.evidence %}
+      <section class="card trace">
+        <div class="caption">出处与召回</div>
+        <h2>检索证据 <span>{{ result.evidence|length }} 块</span></h2>
+        <p>由语义向量与 BM25 排名融合。展开可查看数据块及其两路排名。</p>
+        {% set visible = (result.groups|map(attribute='citation')|list) if result.groups else result.evidence %}
+        {% for item in visible[:3] %}
+        <details {% if loop.first %}open{% endif %}>
+          <summary><strong>{{ item.name }}</strong><small>PDF 第 {{ item.page }} 页</small></summary>
+          <div class="detail"><div>{{ item.section }}</div><code>{{ item.id }}</code><div>向量 {{ item.vector_rank or '—' }} · BM25 {{ item.bm25_rank or '—' }}</div>
+          {% if item.kind == 'table' %}
+          <div class="scroll"><table class="raw-table">{% for row in item.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+          {% else %}<p>{{ item.text }}</p>{% endif %}
+          <a href="{{ item.url }}#page={{ item.page }}" target="_blank" rel="noopener">查阅巨潮资讯原页 ↗</a>
+          </div>
+        </details>
+        {% endfor %}
+        <details class="all"><summary>所有召回块</summary><ol>{% for item in result.evidence %}<li><a href="{{ item.url }}#page={{ item.page }}" target="_blank" rel="noopener">{{ item.id }}</a> {{ item.name }} · {{ item.kind }}</li>{% endfor %}</ol></details>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+  {% endif %}
+  <details class="sources"><summary>本库收录的 10 份年报</summary><ul>{% for source in sources %}<li><a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.name }} {{ source.year }} 年年度报告 ↗</a></li>{% endfor %}</ul></details>
+  <footer>数据来源 · 巨潮资讯网　|　页码按 PDF 文件顺序从封面起计</footer>
+</main>
+</body>
+</html>
